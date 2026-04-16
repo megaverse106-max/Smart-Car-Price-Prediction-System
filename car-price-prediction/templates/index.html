@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Car Price Predictor — ML Web App</title>
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet" />
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+
+<!-- ── Navbar ──────────────────────────────────────────────────────────────── -->
+<nav class="navbar navbar-expand-lg">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <i class="bi bi-car-front-fill me-2"></i>CarPredict AI
+    </a>
+    <span class="navbar-tagline d-none d-md-inline">Machine Learning · Price Estimation</span>
+  </div>
+</nav>
+
+<!-- ── Hero ───────────────────────────────────────────────────────────────── -->
+<div class="hero-section">
+  <div class="container text-center">
+    <div class="hero-badge mb-3">
+      <i class="bi bi-cpu me-1"></i> Powered by Random Forest ML
+    </div>
+    <h1 class="hero-title">Used Car Price Predictor</h1>
+    <p class="hero-subtitle">
+      Enter your car details below and get an instant AI-powered market price estimate.
+    </p>
+  </div>
+</div>
+
+<!-- ── Main Content ──────────────────────────────────────────────────────── -->
+<div class="container main-container">
+  <div class="row justify-content-center g-4">
+
+    <!-- Prediction Form -->
+    <div class="col-lg-7">
+      <div class="card form-card">
+        <div class="card-header">
+          <h5 class="mb-0"><i class="bi bi-sliders me-2"></i>Car Details</h5>
+        </div>
+        <div class="card-body">
+
+          {% if error %}
+          <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ error }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          </div>
+          {% endif %}
+
+          <form method="POST" action="/predict" id="predictForm">
+
+            <!-- Row 1: Brand + Model -->
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label class="form-label">
+                  <i class="bi bi-badge-tm me-1"></i>Car Brand <span class="text-danger">*</span>
+                </label>
+                <select class="form-select" name="brand" id="brandSelect" required>
+                  <option value="">Select brand...</option>
+                  {% for brand in brands %}
+                  <option value="{{ brand }}" {% if form_data and form_data.get('brand') == brand %}selected{% endif %}>
+                    {{ brand }}
+                  </option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">
+                  <i class="bi bi-card-text me-1"></i>Car Model <span class="text-danger">*</span>
+                </label>
+                <select class="form-select" name="model" id="modelSelect" required>
+                  <option value="">Select model...</option>
+                  {% if form_data and form_data.get('model') %}
+                  <option value="{{ form_data.get('model') }}" selected>{{ form_data.get('model') }}</option>
+                  {% endif %}
+                </select>
+              </div>
+            </div>
+
+            <!-- Row 2: Year + Mileage -->
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label class="form-label">
+                  <i class="bi bi-calendar3 me-1"></i>Year <span class="text-danger">*</span>
+                </label>
+                <select class="form-select" name="year" required>
+                  <option value="">Select year...</option>
+                  {% for year in years %}
+                  <option value="{{ year }}" {% if form_data and form_data.get('year')|int == year %}selected{% endif %}>
+                    {{ year }}
+                  </option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">
+                  <i class="bi bi-speedometer2 me-1"></i>Mileage (km) <span class="text-danger">*</span>
+                </label>
+                <div class="input-group">
+                  <input type="number" class="form-control" name="mileage" placeholder="e.g. 45000"
+                    min="0" max="500000" step="100" required
+                    value="{{ form_data.get('mileage', '') if form_data else '' }}" />
+                  <span class="input-group-text">km</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Row 3: Fuel + Transmission -->
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label class="form-label">
+                  <i class="bi bi-fuel-pump me-1"></i>Fuel Type <span class="text-danger">*</span>
+                </label>
+                <select class="form-select" name="fuel_type" required>
+                  <option value="">Select fuel type...</option>
+                  {% for fuel in fuel_types %}
+                  <option value="{{ fuel }}" {% if form_data and form_data.get('fuel_type') == fuel %}selected{% endif %}>
+                    {{ fuel }}
+                  </option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">
+                  <i class="bi bi-gear-wide me-1"></i>Transmission <span class="text-danger">*</span>
+                </label>
+                <select class="form-select" name="transmission" required>
+                  <option value="">Select transmission...</option>
+                  {% for trans in transmissions %}
+                  <option value="{{ trans }}" {% if form_data and form_data.get('transmission') == trans %}selected{% endif %}>
+                    {{ trans }}
+                  </option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+
+            <!-- Row 4: Engine CC -->
+            <div class="row g-3 mb-4">
+              <div class="col-md-6">
+                <label class="form-label">
+                  <i class="bi bi-lightning-charge me-1"></i>Engine Size (cc)
+                </label>
+                <div class="input-group">
+                  <input type="number" class="form-control" name="engine_cc" placeholder="e.g. 1600"
+                    min="0" max="8000" step="100"
+                    value="{{ form_data.get('engine_cc', '1600') if form_data else '1600' }}" />
+                  <span class="input-group-text">cc</span>
+                </div>
+                <div class="form-text">Enter 0 for Electric vehicles</div>
+              </div>
+              <div class="col-md-6 d-flex align-items-end">
+                <button type="submit" class="btn btn-predict w-100" id="submitBtn">
+                  <span class="btn-text">
+                    <i class="bi bi-magic me-2"></i>Predict Price
+                  </span>
+                  <span class="btn-loading d-none">
+                    <span class="spinner-border spinner-border-sm me-2"></span>Predicting...
+                  </span>
+                </button>
+              </div>
+            </div>
+
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Result Panel -->
+    <div class="col-lg-5">
+
+      {% if predicted_price %}
+      <!-- Prediction Result -->
+      <div class="card result-card mb-4 animate-in">
+        <div class="card-body text-center">
+          <div class="result-icon mb-3">
+            <i class="bi bi-check-circle-fill"></i>
+          </div>
+          <p class="result-label">Estimated Market Price</p>
+          <div class="result-price">{{ predicted_price }}</div>
+          <div class="result-range">
+            <span class="badge range-badge">{{ price_low }} – {{ price_high }}</span>
+            <div class="range-note mt-1">Typical price range (±8%)</div>
+          </div>
+
+          <hr class="my-3" />
+
+          <!-- Input Summary -->
+          <div class="input-summary">
+            <div class="summary-title mb-2">Your Car</div>
+            <div class="row g-1 text-start">
+              <div class="col-6">
+                <div class="summary-item"><span class="summary-key">Brand</span><span class="summary-val">{{ form_data.get('brand') }}</span></div>
+              </div>
+              <div class="col-6">
+                <div class="summary-item"><span class="summary-key">Model</span><span class="summary-val">{{ form_data.get('model') }}</span></div>
+              </div>
+              <div class="col-6">
+                <div class="summary-item"><span class="summary-key">Year</span><span class="summary-val">{{ form_data.get('year') }}</span></div>
+              </div>
+              <div class="col-6">
+                <div class="summary-item"><span class="summary-key">Mileage</span><span class="summary-val">{{ "{:,}".format(form_data.get('mileage')|int) }} km</span></div>
+              </div>
+              <div class="col-6">
+                <div class="summary-item"><span class="summary-key">Fuel</span><span class="summary-val">{{ form_data.get('fuel_type') }}</span></div>
+              </div>
+              <div class="col-6">
+                <div class="summary-item"><span class="summary-key">Gearbox</span><span class="summary-val">{{ form_data.get('transmission') }}</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% else %}
+      <!-- Empty State -->
+      <div class="card info-card mb-4">
+        <div class="card-body text-center py-5">
+          <div class="empty-icon mb-3">
+            <i class="bi bi-car-front"></i>
+          </div>
+          <h6 class="empty-title">Ready to predict</h6>
+          <p class="empty-text">Fill in the car details and click <strong>Predict Price</strong> to get an instant estimate.</p>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- How It Works -->
+      <div class="card info-card">
+        <div class="card-body">
+          <h6 class="info-title"><i class="bi bi-info-circle me-2"></i>How It Works</h6>
+          <ul class="info-list">
+            <li><i class="bi bi-1-circle-fill"></i> Input your car's details</li>
+            <li><i class="bi bi-2-circle-fill"></i> NLP preprocessing + feature engineering</li>
+            <li><i class="bi bi-3-circle-fill"></i> Random Forest model predicts price</li>
+            <li><i class="bi bi-4-circle-fill"></i> Price range shown with ±8% confidence</li>
+          </ul>
+          <div class="model-stats mt-3">
+            <div class="stat-item">
+              <span class="stat-label">Model</span>
+              <span class="stat-value">Random Forest</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Features</span>
+              <span class="stat-value">8 inputs</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Dataset</span>
+              <span class="stat-value">1,200+ records</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ── Footer ─────────────────────────────────────────────────────────────── -->
+<footer class="footer mt-5">
+  <div class="container text-center">
+    <p class="mb-0">Built with Python · Flask · scikit-learn · Bootstrap 5</p>
+  </div>
+</footer>
+
+<!-- Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
